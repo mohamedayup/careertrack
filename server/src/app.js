@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
+const applicationRoutes = require('./routes/applicationRoutes');
 
 const app = express();
 
@@ -32,6 +33,8 @@ app.use('/api/auth', authRoutes);
 
 // Protected user endpoints (caller's own profile; cookie JWT required).
 app.use('/api/users', userRoutes);
+
+app.use('/api/applications', applicationRoutes);
 
 // Unknown routes fall through to the centralized error handler so they
 // return the consistent JSON error shape instead of Express's HTML 404.

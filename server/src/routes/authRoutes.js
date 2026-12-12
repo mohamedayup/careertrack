@@ -10,6 +10,7 @@ const { validateRegister, validateLogin } = require('../middleware/validateAuth'
 const originValidation = require('../middleware/originValidation');
 const csrfProtection = require('../middleware/csrfProtection');
 const { createAuthRateLimiter } = require('../middleware/rateLimit');
+const authenticate = require('../middleware/authenticate');
 const authController = require('../controllers/authController');
 
 const router = express.Router();
@@ -36,5 +37,10 @@ router.post(
   validateLogin,
   authController.login
 );
+
+// Logout is a mutation on an authenticated session: valid cookie JWT first
+// (401 if absent/invalid), then Origin and CSRF checks like every other
+// state-changing request. No rate limiter (plan limits register/login only).
+router.post('/logout', authenticate, originValidation, csrfProtection, authController.logout);
 
 module.exports = router;

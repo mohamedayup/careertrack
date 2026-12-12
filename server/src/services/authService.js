@@ -81,4 +81,4 @@ async function loginUser({ email, password }) {
   return { user: toUserDTO(user), token: issueAuthToken(user) };
 }
 
-module.exports = { registerUser, loginUser };
+module.exports = { registerUser, loginUser, toUserDTO };

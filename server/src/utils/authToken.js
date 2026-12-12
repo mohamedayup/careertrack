@@ -1,10 +1,12 @@
-// JWT issuance for authentication.
+// JWT issuance and verification for authentication.
 //
 // The token is signed with JWT_SECRET (HS256) and carries only the user id
 // as `sub`. It is issued ONLY as an HttpOnly cookie (see authCookie.js) —
 // never returned in a response body and never accepted from headers, query
-// strings, or request bodies. Verification lives in the `authenticate`
-// middleware, which is a later task; this module only issues.
+// strings, or request bodies. Verification here pins HS256 (defeating
+// alg=none / algorithm-confusion downgrades) and is used exclusively by the
+// `authenticate` middleware on the cookie token — never on client-supplied
+// header/query/body values.
 
 const jwt = require('jsonwebtoken');
 const { getJwtExpiresIn, getJwtSecret } = require('../config/auth');
@@ -16,4 +18,8 @@ function issueAuthToken(user) {
   });
 }
 
-module.exports = { issueAuthToken };
+function verifyAuthToken(token) {
+  return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+}
+
+module.exports = { issueAuthToken, verifyAuthToken };

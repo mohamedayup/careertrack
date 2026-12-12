@@ -6,7 +6,7 @@
 // double-submit header before the first mutating request.
 
 const { getJwtExpiryMs, isProduction } = require('../config/auth');
-const { CSRF_COOKIE_NAME, setAuthCookie } = require('../utils/authCookie');
+const { CSRF_COOKIE_NAME, clearAuthCookie, setAuthCookie } = require('../utils/authCookie');
 const { generateCsrfToken } = require('../utils/csrfToken');
 const { registerUser, loginUser } = require('../services/authService');
 
@@ -48,4 +48,9 @@ async function login(req, res, next) {
   }
 }
 
-module.exports = { getCsrfToken, register, login };
+function logout(req, res) {
+  clearAuthCookie(res);
+  return res.status(200).json({ message: 'Logged out successfully' });
+}
+
+module.exports = { getCsrfToken, register, login, logout };

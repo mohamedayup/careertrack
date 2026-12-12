@@ -28,9 +28,19 @@ function setAuthCookie(res, token) {
   });
 }
 
+// Logout: clear the auth cookie with the IDENTICAL attributes it was set
+// with (otherwise browsers keep the original), expired immediately.
+function clearAuthCookie(res) {
+  return res.cookie(AUTH_COOKIE_NAME, '', {
+    ...getAuthCookieOptions(),
+    maxAge: 0,
+  });
+}
+
 module.exports = {
   AUTH_COOKIE_NAME,
   CSRF_COOKIE_NAME,
   getAuthCookieOptions,
   setAuthCookie,
+  clearAuthCookie,
 };

@@ -9,6 +9,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
+const userRoutes = require('./routes/userRoutes');
 
 const app = express();
 
@@ -26,8 +27,11 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'CareerTrack backend is healthy' });
 });
 
-// Public authentication endpoints (CSRF bootstrap, register, login).
+// Public authentication endpoints (CSRF bootstrap, register, login, logout).
 app.use('/api/auth', authRoutes);
+
+// Protected user endpoints (caller's own profile; cookie JWT required).
+app.use('/api/users', userRoutes);
 
 // Unknown routes fall through to the centralized error handler so they
 // return the consistent JSON error shape instead of Express's HTML 404.

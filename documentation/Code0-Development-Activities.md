@@ -6,10 +6,12 @@ Code0 assistance, written for a Software Developer Intern assessment.
 **Scope of this document:** Three completed backend activities from Phase 2 of
 the approved CareerTrack development plan — (1) MongoDB connection
 configuration, (2) User and Application Mongoose models, and (3) Express
-application setup, server startup, and centralized error handling — plus one
-Phase 3 activity, (4) the authentication foundation (registration, login,
+application setup, server startup, and centralized error handling — plus two
+Phase 3 activities: (4) the authentication foundation (registration, login,
 bcrypt password hashing, HttpOnly-cookie JWT, CSRF double-submit protection,
-Origin validation, input validation, and authentication rate limiting).
+Origin validation, input validation, and authentication rate limiting), and
+(5) authenticated sessions and the user profile endpoint (`authenticate`
+middleware, cookie-only JWT verification, logout, and `GET /api/users/me`).
 
 ## How to read this document
 
@@ -1032,6 +1034,280 @@ is still outstanding — recorded here as not yet tested rather than claimed.
 
 ---
 
+## Activity 5 — Authenticated Sessions and User Profile Endpoint (Phase 3, Task 2)
+
+**Branch:** `code0/c-users-acer-code0-plans-phase-3-task-2-authenticated-sessio`
+(based on the Task 1 branch at `f1b4dbe`)
+**Commit:** `dad1c7d` — "Add authenticated sessions and user profile endpoint"
+(9 files changed, 133 insertions, 8 deletions; pushed to the feature branch on
+GitHub; the `main` branch was not modified).
+
+**Files:** `server/src/middleware/authenticate.js` (new),
+`server/src/controllers/userController.js` (new),
+`server/src/routes/userRoutes.js` (new), plus modifications to
+`server/src/utils/authToken.js`, `server/src/utils/authCookie.js`,
+`server/src/services/authService.js`, `server/src/controllers/authController.js`,
+`server/src/routes/authRoutes.js`, and `server/src/app.js`.
+
+### Objective
+
+Build the protected side of authentication for CareerTrack, following the
+approved development plan (Sections 4–5) and limited strictly to Phase 3,
+Task 2:
+
+- an **`authenticate` middleware** that verifies the JWT **exclusively from
+  the HttpOnly cookie** and derives the acting user (`req.user`) from the
+  verified token only;
+- **`POST /api/auth/logout`** with authentication, Origin validation, and
+  CSRF protection, clearing the auth cookie with identical attributes;
+- **`GET /api/users/me`** returning only the authenticated user's safe
+  profile — via the shared `toUserDTO`, never exposing the Mongoose document
+  or `passwordHash`;
+- reuse of the Task 1 utilities and error-handling conventions, preserving
+  all existing functionality.
+
+Explicitly out of scope for this task: applications CRUD, dashboard stats,
+any frontend change, new dependencies/models/collections/env vars, and the
+Jest/Supertest suite (later phases).
+
+### What Code0 helped implement
+
+Code0 implemented authenticated sessions to the objective above:
+
+**JWT verification (`server/src/utils/authToken.js`)**
+
+- Added `verifyAuthToken(token)` beside the existing `issueAuthToken`:
+  `jwt.verify` with the algorithm pinned to HS256 (defeating `alg=none` /
+  algorithm-confusion downgrades). Verification is used exclusively on the
+  cookie token — never on header, query, or body values.
+
+**Authentication middleware (`server/src/middleware/authenticate.js`, new)**
+
+- Reads the token **only** from `req.cookies[AUTH_COOKIE_NAME]`
+  (`careertrack_token`); `Authorization` headers, query strings, and bodies
+  are never consulted.
+- Every failure — missing token, malformed/forged/expired/wrong-secret
+  token, unknown or deleted user — returns the identical generic
+  `401 UNAUTHORIZED` "Authentication required", so the response never
+  reveals which check failed.
+- The token subject is validated as a MongoDB ObjectId
+  (`mongoose.Types.ObjectId.isValid`) **before** querying, and any
+  `CastError` from the lookup is caught locally and converted to the same
+  generic 401 — the centralized handler maps `CastError` to 400, which
+  would leak validation semantics and break the indistinguishable-401
+  guarantee.
+- On success it loads the user and assigns the safe DTO:
+  `req.user = toUserDTO(user)`. The Mongoose document is never attached to
+  the request, so `passwordHash` cannot leak downstream.
+
+**User profile endpoint (`server/src/controllers/userController.js`,
+`server/src/routes/userRoutes.js`, new)**
+
+- `GET /api/users/me` behind `authenticate` returns
+  `200 { user: req.user }` — the identical DTO shape as register/login
+  (`{ id, name, email, createdAt, updatedAt }`), with no password hash and
+  no token in the response.
+- There is deliberately no `/:id` profile route: the only profile route is
+  the caller's own, derived from the verified cookie token.
+- GET is a safe method, so no CSRF/Origin checks apply to this route.
+
+**Logout (`server/src/utils/authCookie.js`, `authController.js`,
+`authRoutes.js`)**
+
+- Added `clearAuthCookie(res)`: clears `careertrack_token` with the
+  identical attributes it was set with, expired immediately (`Max-Age=0`),
+  so browsers actually delete it.
+- `POST /api/auth/logout` runs `authenticate → originValidation →
+  csrfProtection → logout`: unauthenticated callers get 401, foreign
+  origins 403, missing/invalid CSRF 403; the happy path responds
+  `200 { message: 'Logged out successfully' }` with no token anywhere.
+- No rate limiter on logout (the plan limits register/login only).
+
+**Wiring and reuse**
+
+- `server/src/services/authService.js` now also exports the existing
+  `toUserDTO` (zero behaviour change), so register, login, and `/me` share
+  one safe-profile shape.
+- `server/src/app.js` mounts `userRoutes` at `/api/users` after `/api/auth`;
+  health route, CORS, cookie parsing, JSON 404 fallthrough, and the
+  centralized error handler are unchanged. All Task 1 behaviour is preserved.
+
+### Important code snippets
+
+Copied directly from `server/src/middleware/authenticate.js` (core flow):
+
+```js
+    const token = req.cookies ? req.cookies[AUTH_COOKIE_NAME] : undefined;
+    if (!token) {
+      return next(authenticationRequired());
+    }
+
+    let decoded;
+    try {
+      decoded = verifyAuthToken(token);
+    } catch {
+      return next(authenticationRequired());
+    }
+
+    const subject = decoded ? decoded.sub : undefined;
+    if (typeof subject !== 'string' || !mongoose.Types.ObjectId.isValid(subject)) {
+      return next(authenticationRequired());
+    }
+
+    let user;
+    try {
+      user = await User.findOne({ _id: subject });
+    } catch (err) {
+      if (err && err.name === 'CastError') {
+        return next(authenticationRequired());
+      }
+      return next(err);
+    }
+
+    if (!user) {
+      return next(authenticationRequired());
+    }
+
+    req.user = toUserDTO(user);
+    return next();
+```
+
+Copied directly from `server/src/controllers/userController.js`:
+
+```js
+function getMe(req, res) {
+  return res.status(200).json({ user: req.user });
+}
+```
+
+Copied directly from `server/src/utils/authToken.js`:
+
+```js
+function verifyAuthToken(token) {
+  return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+}
+```
+
+Copied directly from `server/src/utils/authCookie.js`:
+
+```js
+// Logout: clear the auth cookie with the IDENTICAL attributes it was set
+// with (otherwise browsers keep the original), expired immediately.
+function clearAuthCookie(res) {
+  return res.cookie(AUTH_COOKIE_NAME, '', {
+    ...getAuthCookieOptions(),
+    maxAge: 0,
+  });
+}
+```
+
+Copied directly from `server/src/routes/authRoutes.js`:
+
+```js
+// Logout is a mutation on an authenticated session: valid cookie JWT first
+// (401 if absent/invalid), then Origin and CSRF checks like every other
+// state-changing request. No rate limiter (plan limits register/login only).
+router.post('/logout', authenticate, originValidation, csrfProtection, authController.logout);
+```
+
+### How the implementation was independently verified
+
+Verification was scoped to what can be checked without a live database, plus
+review of the committed code:
+
+1. **Syntax checks.** `node --check` passed for all nine touched files (the
+   3 new files and the 6 modified files), and `npm --prefix server ls
+   bcrypt jsonwebtoken cookie-parser express-rate-limit` confirmed the
+   installed dependency set is unchanged (`bcrypt@6.0.0`,
+   `cookie-parser@1.4.7`, `express-rate-limit@8.7.6`, `jsonwebtoken@9.0.3`)
+   — this task added no new dependencies.
+2. **Source review.** The committed files were re-read to confirm: the JWT
+   is read only from the HttpOnly cookie (never headers/query/body);
+   verification pins HS256; malformed-ObjectId subjects and lookup
+   `CastError`s convert to the generic 401 locally; `req.user` is always the
+   safe DTO (the Mongoose document and `passwordHash` never reach request
+   handlers or responses); logout clears the cookie with identical
+   attributes behind auth + Origin + CSRF; and no out-of-scope surface
+   (applications, dashboard, frontend) was introduced.
+3. **Temporary HTTP harness.** A throwaway harness exercised the real
+   Express app (real bcrypt, JWT sign/verify, `authenticate`, CSRF, Origin,
+   and rate-limit logic) over HTTP on an ephemeral port, with only the
+   `User` model's persistence (`findOne`/`save`) stubbed by an in-memory
+   map. It reported **24/24 checks passing**, including: `/users/me` happy
+   path returning the identical DTO shape with no hash/token leakage;
+   identical generic 401s for missing, garbage, wrong-secret, expired,
+   header-only, query-only, unknown-user, and deleted-user cases; a
+   correctly-signed token with a malformed-ObjectId subject returning the
+   same generic 401 (not 400, no `CastError` text); a simulated lookup
+   `CastError` converted locally to the same 401; `/api/users/<id>`
+   returning 404; the logout 401/403/403 chain and happy-path cookie
+   clearing; and a Task 1 regression pass (health, login, identical login
+   401s, duplicate-email 409). The harness was deleted after use, as
+   designed.
+4. **Git review.** Commit `dad1c7d` contains exactly the 9 planned files
+   (3 new, 6 modified) on the feature branch; the branch tracks its origin
+   counterpart, and `main` was not modified. (One process note: this task
+   branch was initially created from `main` without the Task 1 commits; it
+   was fast-forwarded onto the Task 1 branch tip `f1b4dbe` before
+   implementation, with no source changes made by that step.)
+
+### Testing limitations and security considerations
+
+- **No live MongoDB integration was tested.** There is still no
+  `server/.env`, so the harness stubbed `User.findOne`/`save` in memory.
+  Real query behaviour, real ObjectId cast behaviour against MongoDB, and
+  `npm start` against a database remain unverified — the malformed-ObjectId
+  handling is verified at the middleware-logic level (pre-validation plus a
+  simulated `CastError`), not against a running database.
+- **No permanent Jest/Supertest test suite was added in this task.**
+  `npm --prefix server test` remains the Phase 5 placeholder; the 24/24
+  harness result is therefore a one-off verification outcome, not a
+  reproducible committed test suite (a rerun after the harness deletion
+  would fail because the temporary file no longer exists).
+- **Stateless-JWT limitation (stated honestly):** logout deletes the
+  client's cookie but does not invalidate a copied token server-side — a
+  stolen token remains technically valid until its expiry (7-day default).
+  There is no token blocklist (no new collection, per the approved plan's
+  two-collection constraint). Partial mitigation already in place: deleting
+  the user record cuts off their tokens immediately, because
+  `authenticate` loads the user on every request.
+- **No production readiness is claimed.** This activity covers only the
+  authenticated-session endpoints. Production concerns from earlier
+  activities remain open (HTTPS termination, a real `JWT_SECRET` with
+  `NODE_ENV=production` for `Secure` cookies, proxy trust handling, shared
+  rate-limit store), and no complete or independent security audit has been
+  performed — the checks above are functional and review-based.
+
+### Verification results
+
+| Check | Result |
+| --- | --- |
+| `node --check` syntax validation (3 new + 6 modified files) | Pass |
+| Dependencies unchanged (`bcrypt`, `jsonwebtoken`, `cookie-parser`, `express-rate-limit`); no new packages | Pass |
+| Source review (cookie-only JWT, HS256 pinning, malformed-ObjectId/CastError → generic 401, DTO-only `req.user`, logout chain, no out-of-scope routes) | Pass |
+| Temporary HTTP harness (24 checks, `User` persistence stubbed in memory) | Reported 24/24 before deletion; file since deleted |
+| Task 1 regressions within harness (health, register/login, duplicate email, error shapes) | Pass (within harness) |
+| Live MongoDB authentication/session persistence | **Not tested — no `server/.env` / running MongoDB yet** |
+| Permanent automated test suite | **Not added in this task (Phase 5)** |
+
+### Final outcome
+
+CareerTrack now has authenticated sessions on branch
+`code0/c-users-acer-code0-plans-phase-3-task-2-authenticated-sessio`: an
+`authenticate` middleware that accepts the JWT only from the HttpOnly cookie
+(HS256-pinned verification, generic indistinguishable 401s including for
+malformed-ObjectId subjects, safe DTO assigned to `req.user`),
+`POST /api/auth/logout` that clears the cookie behind authentication, Origin
+validation, and CSRF protection, and `GET /api/users/me` returning only the
+caller's safe profile. All Task 1 behaviour is preserved, and exactly the
+9 planned files changed. The work was committed as `dad1c7d` and pushed to
+the feature branch; `main` was not modified. Applications CRUD, dashboard,
+frontend, and the automated test suite remain later-phase work, live-MongoDB
+verification is still outstanding, and the application as a whole is not
+complete or production-ready — recorded here as such rather than claimed.
+
+---
+
 ## Summary
 
 | Activity | Deliverable | Verified without a live database | Still pending |
@@ -1040,5 +1316,6 @@ is still outstanding — recorded here as not yet tested rather than claimed.
 | 2. User & Application models | `server/src/models/User.js`, `server/src/models/Application.js` | Syntax/load, schema rules, enums/defaults, indexes, immutability | Live writes/reads and index enforcement |
 | 3. Express app, startup & error handling | `server/src/app.js`, `server/src/server.js`, `server/src/middleware/errorHandler.js`, `server/package.json`, `server/server.js` (shim) | Health route, CORS, JSON 404, malformed-JSON 400, all error classifications, startup-failure exit 1, import safety | Successful `npm start` against a live MongoDB (needs `server/.env`) |
 | 4. Authentication foundation (Phase 3, Task 1) | `server/src/config/auth.js`, `services/authService.js`, `controllers/authController.js`, `routes/authRoutes.js`, auth middleware & utils, `app.js` wiring, new dependencies (commit `c758287`, feature branch) | Syntax across `server/src`, dependencies present, source review (cookie-only JWT, DTO hygiene, middleware order), dummy-hash correction, staging review (`.code0/` excluded); earlier temporary HTTP harness reported 22/22 before deletion | Live MongoDB register/login persistence (needs `server/.env`); reproducible automated tests (Phase 5); no security audit claimed |
+| 5. Authenticated sessions & user profile (Phase 3, Task 2) | `server/src/middleware/authenticate.js`, `controllers/userController.js`, `routes/userRoutes.js`, `authToken`/`authCookie`/`authService`/`authController`/`authRoutes`/`app.js` modifications (commit `dad1c7d`, feature branch) | Syntax checks (9 files), unchanged dependencies, source review (cookie-only HS256 JWT, malformed-ObjectId/CastError → generic 401, DTO-only `req.user`, logout chain); temporary HTTP harness reported 24/24 before deletion | Live MongoDB session persistence (needs `server/.env`); permanent Jest/Supertest suite (Phase 5); stateless-token caveat (copied token valid until expiry); no security audit claimed |
 
 No application source code was modified in the writing of this document.

@@ -6,7 +6,10 @@ Code0 assistance, written for a Software Developer Intern assessment.
 **Scope of this document:** Three completed backend activities from Phase 2 of
 the approved CareerTrack development plan — (1) MongoDB connection
 configuration, (2) User and Application Mongoose models, and (3) Express
-application setup, server startup, and centralized error handling.
+application setup, server startup, and centralized error handling — plus one
+Phase 3 activity, (4) the authentication foundation (registration, login,
+bcrypt password hashing, HttpOnly-cookie JWT, CSRF double-submit protection,
+Origin validation, input validation, and authentication rate limiting).
 
 ## How to read this document
 
@@ -733,6 +736,302 @@ not yet tested.
 
 ---
 
+## Activity 4 — Authentication Foundation (Phase 3, Task 1)
+
+**Branch:** `code0/c-users-acer-code0-plans-phase-3-task-1-authentication-found`
+**Commit:** `c758287` — "Implement authentication foundation with JWT and CSRF
+protection" (17 files changed, 820 insertions; pushed to the feature branch on
+GitHub; the `main` branch was not modified).
+
+**Files:** `server/src/config/auth.js`, `server/src/services/authService.js`,
+`server/src/controllers/authController.js`, `server/src/routes/authRoutes.js`,
+`server/src/middleware/validateAuth.js`, `server/src/middleware/csrfProtection.js`,
+`server/src/middleware/originValidation.js`, `server/src/middleware/rateLimit.js`,
+`server/src/utils/httpError.js`, `server/src/utils/authToken.js`,
+`server/src/utils/authCookie.js`, `server/src/utils/csrfToken.js`, plus surgical
+wiring in `server/src/app.js`, new dependencies in `server/package.json` /
+`server/package-lock.json` (`bcrypt`, `jsonwebtoken`, `cookie-parser`,
+`express-rate-limit`), additions to `server/.env.example`, and `.code0/` added
+to `.gitignore`.
+
+### Objective
+
+Build the authentication foundation for CareerTrack, following the approved
+development plan (Sections 4–6) and limited strictly to Phase 3, Task 1:
+
+- public user **registration** and **login** endpoints;
+- passwords hashed with **bcrypt** and verified with `bcrypt.compare`;
+- a JWT issued **only** as an **HttpOnly cookie** — never in a response body,
+  never in browser storage — with `Secure` in production and `SameSite=Lax`;
+- the plan's security plumbing on both mutations: signed double-submit
+  **CSRF** protection (with a public `GET /api/auth/csrf` bootstrap),
+  **Origin validation**, and **rate limiting**;
+- clean input validation and safe duplicate-email handling, using the
+  existing `User` model unchanged (no new models or collections).
+
+Explicitly out of scope for this task: logout, `GET /api/users/me`, the
+`authenticate` middleware, applications CRUD, dashboard stats, any frontend
+change, and the Jest/Supertest suite (later phases).
+
+### What Code0 helped implement
+
+Code0 implemented the authentication foundation to the objective above:
+
+**Configuration (`server/src/config/auth.js`)**
+
+- Environment values are read at call time, never cached or thrown at import
+  time, so importing the app (e.g. for the health route) cannot fail on
+  missing auth variables: `getJwtSecret()` (clear server-side error when
+  `JWT_SECRET` is unset), `getJwtExpiresIn()` (default `'7d'`),
+  `getJwtExpiryMs()` (parses plain seconds or `<n>s|m|h|d` so cookie
+  `Max-Age` matches JWT expiry), and `isProduction()` (`NODE_ENV` check that
+  drives the cookie `Secure` flag).
+
+**Utilities (`server/src/utils/`)**
+
+- `httpError.js` — `createHttpError(status, code, message)`, following the
+  plain-Error-with-`status`/`code` pattern already used in `app.js` and
+  consumed by the centralized error handler's `{ error: { code, message } }`
+  shape.
+- `authToken.js` — `issueAuthToken(user)` signs `{ sub: String(user._id) }`
+  with HS256, `JWT_SECRET`, and the configured expiry. Issue-only in this
+  task; verification belongs to the later `authenticate` middleware.
+- `authCookie.js` — cookie names `careertrack_token` (auth) and `csrf_token`;
+  auth options `{ httpOnly: true, secure: isProduction(), sameSite: 'lax',
+  path: '/' }`, with `Max-Age` equal to the JWT expiry. `Secure` is therefore
+  on in production (HTTPS) and off in development, so local HTTP login works
+  while deployed cookies are HTTPS-only.
+- `csrfToken.js` — signed double-submit tokens of the form
+  `<32 random bytes, hex>.<HMAC-SHA256(tokenId)>`, signed with `JWT_SECRET`
+  domain-separated by a `csrf:` HMAC-key prefix; verification re-derives the
+  signature and compares with `crypto.timingSafeEqual`. A third party cannot
+  forge a valid token merely by setting cookies.
+
+**Business logic (`server/src/services/authService.js`)**
+
+- `registerUser({ name, email, password })` — trims the name, trims and
+  lowercases the email, rejects an already-registered email with
+  `409 EMAIL_ALREADY_REGISTERED` (the message never echoes the submitted
+  email value), hashes the password with bcrypt at 12 salt rounds, stores
+  only `passwordHash` on the existing `User` model, and translates a racing
+  Mongo duplicate-key error (`11000`) from `save()` into the same 409.
+  Returns `{ user, token }` where `user` is the safe DTO
+  `{ id, name, email, createdAt, updatedAt }`.
+- `loginUser({ email, password })` — looks up the user by normalized email
+  and always runs `bcrypt.compare` — against a fixed dummy bcrypt hash when
+  the email is unknown — so unknown-email and wrong-password failures take
+  the same path and throw one generic `401 UNAUTHORIZED`
+  ("Invalid email or password").
+
+**Middleware (`server/src/middleware/`)**
+
+- `validateAuth.js` — `validateRegister` / `validateLogin`. Registration:
+  name required (trimmed, 1–100 chars), email required and matching the same
+  pattern as the `User` model (trimmed/lowercased in place), password a
+  required string of at least 8 characters and at most 72 bytes (bcrypt's
+  effective limit, rejected rather than silently truncated). Login: valid
+  email and a required password ≤ 72 bytes, with no minimum-length rule.
+  Failures return `400 VALIDATION_ERROR` with all messages joined; passwords
+  are never trimmed.
+- `originValidation.js` — on mutating requests, a present `Origin` (or, if
+  absent, `Referer`) must exactly equal the configured `CLIENT_URL` origin;
+  a present-but-wrong or malformed value gets `403 ORIGIN_NOT_ALLOWED`. With
+  neither header present the request proceeds (non-browser clients/tests)
+  but remains subject to CSRF double-submit; when `CLIENT_URL` is unset and
+  a header *is* presented, the check fails closed.
+- `csrfProtection.js` — safe methods (GET/HEAD/OPTIONS) are exempt; every
+  mutation must present the `csrf_token` cookie **and** the same value in
+  the `X-CSRF-Token` header, signature-valid and equal under timing-safe
+  comparison, otherwise `403 CSRF_VALIDATION_FAILED`.
+- `rateLimit.js` — `express-rate-limit` factory `createAuthRateLimiter(name)`:
+  10 attempts per 15 minutes per IP per endpoint (separate register and
+  login buckets), applied first in each route chain, with the standard
+  `{ error: { code, message } }` shape on `429`.
+
+**Controller and routes (`server/src/controllers/authController.js`,
+`server/src/routes/authRoutes.js`)**
+
+- `GET /api/auth/csrf` (public) — generates a fresh signed token, sets it as
+  the readable `csrf_token` cookie, and returns `200 { csrfToken }` (never
+  the JWT).
+- `POST /api/auth/register` — rate-limit → Origin → CSRF → validation →
+  controller; hashes, sets the HttpOnly auth cookie, responds
+  `201 { user }`. The JWT never appears in the body.
+- `POST /api/auth/login` — same chain; responds `200 { user }` with the
+  HttpOnly cookie set. Async handlers forward errors via `next(err)`.
+
+**App wiring (`server/src/app.js`)**
+
+- Added `cookie-parser` before the routes and mounted
+  `app.use('/api/auth', authRoutes)` after the health route and before the
+  404 catch-all. CORS, `express.json()`, the exact Phase 1 health response,
+  the JSON 404 fallthrough, and the centralized error handler are unchanged.
+- `server/.env.example` gained `NODE_ENV=development`, an empty
+  `JWT_SECRET=` placeholder with a "never commit a real value" note, and
+  `JWT_EXPIRES_IN=7d`. No real `.env` was created.
+
+### Important code snippets
+
+Copied directly from `server/src/services/authService.js` (registration core):
+
+```js
+async function registerUser({ name, email, password }) {
+  const normalizedName = typeof name === 'string' ? name.trim() : name;
+  const normalizedEmail = normalizeEmail(email);
+
+  const existingUser = await User.findOne({ email: normalizedEmail });
+  if (existingUser) {
+    throw duplicateEmailError();
+  }
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  const user = new User({
+    name: normalizedName,
+    email: normalizedEmail,
+    passwordHash,
+  });
+
+  try {
+    await user.save();
+  } catch (err) {
+    // A concurrent registration won the race to the unique email index.
+    if (err && err.code === 11000) throw duplicateEmailError();
+    throw err;
+  }
+
+  return { user: toUserDTO(user), token: issueAuthToken(user) };
+}
+```
+
+Copied directly from `server/src/controllers/authController.js`:
+
+```js
+async function register(req, res, next) {
+  try {
+    const { name, email, password } = req.body;
+    const { user, token } = await registerUser({ name, email, password });
+    setAuthCookie(res, token);
+    return res.status(201).json({ user });
+  } catch (err) {
+    return next(err);
+  }
+}
+```
+
+Copied directly from `server/src/routes/authRoutes.js` (chain order):
+
+```js
+router.post(
+  '/register',
+  registerRateLimiter,
+  originValidation,
+  csrfProtection,
+  validateRegister,
+  authController.register
+);
+```
+
+Copied directly from `server/src/utils/authCookie.js`:
+
+```js
+function getAuthCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: 'lax',
+    path: '/',
+  };
+}
+```
+
+### How the implementation was independently verified
+
+Verification was scoped to what can be checked without a live database, plus
+review of the committed code:
+
+1. **Source review.** The authentication source files listed above were
+   re-read after implementation on the feature branch to confirm: the JWT is
+   issued only via `setAuthCookie` and never placed in a response body;
+   `passwordHash` never leaves the service DTO; error messages never echo
+   submitted email/password values; input validation, CSRF double-submit,
+   Origin checks, and rate limiting are wired in the documented order; and
+   no later-task surface (logout, `/api/users/me`, applications, dashboard,
+   `authenticate`, frontend) was introduced.
+2. **JavaScript syntax check.** `node --check` passed for every file under
+   `server/src` — the 13 auth-related files (config, utils, service,
+   middleware, controller, routes, `app.js`) and the Phase 2 files
+   (`config/db.js`, `middleware/errorHandler.js`, both models, `server.js`).
+3. **Dependency check.** `npm --prefix server ls bcrypt jsonwebtoken
+   cookie-parser express-rate-limit` confirmed the installed set:
+   `bcrypt@6.0.0`, `cookie-parser@1.4.7`, `express-rate-limit@8.7.6`,
+   `jsonwebtoken@9.0.3`; the earlier install reported 0 vulnerabilities.
+4. **Correction recorded.** During verification review, the fixed dummy
+   bcrypt hash used for unknown-email logins was found to be invalid and was
+   corrected to a valid `$2b$12$…` hash in `authService.js` (visible in the
+   committed file), so the timing-equalisation compare path cannot fail on
+   a malformed hash.
+5. **Git staging review.** `git status` / commit inspection confirmed commit
+   `c758287` contains only the 17 intended files (820 insertions, 2 deletions)
+   and that Code0 task metadata under `.code0/` is excluded via `.gitignore`
+   rather than committed. The branch tracks
+   `origin/code0/c-users-acer-code0-plans-phase-3-task-1-authentication-found`;
+   `main` was not modified.
+
+### Testing limitations (recorded honestly)
+
+- An earlier **temporary** HTTP verification harness (real Express app, real
+  bcrypt/JWT/CSRF behaviour over HTTP, with only the `User` model's
+  persistence stubbed in memory) reported **22/22 checks passing** before it
+  was deleted, as designed — including register/login happy paths, cookie
+  flags, CSRF/Origin rejections, validation failures, duplicate-email
+  handling (including a simulated duplicate-key race), and rate limiting.
+  The harness was a throwaway script, not a committed test suite.
+- An attempted **rerun after deletion failed because the temporary test
+  file no longer existed** — so there is currently no runnable automated
+  test for this code in the repository, and the 22/22 result cannot be
+  reproduced from the committed tree alone. The Jest + Supertest suite that
+  would replace it is Phase 5 work and has not been written.
+- **Live MongoDB authentication persistence has not been verified.** No
+  `server/.env` exists yet, so no real registration/login against MongoDB,
+  no live unique-index enforcement, and no `npm start` against a database
+  have been observed. The harness stubbed `User.findOne`/`save`.
+- This activity claims **no complete or independent security audit**. The
+  checks above are functional and review-based; rate limiting is in-memory
+  per process, and deployment concerns (proxy `trust-proxy`, HTTPS
+  termination, shared rate-limit store) remain Phase 6 items.
+
+### Verification results
+
+| Check | Result |
+| --- | --- |
+| `node --check` syntax validation (auth files + Phase 2 files under `server/src`) | Pass |
+| Source review of auth files (cookie-only JWT, DTO hygiene, middleware chain/order, no out-of-scope routes) | Pass |
+| Dependencies present (`bcrypt`, `jsonwebtoken`, `cookie-parser`, `express-rate-limit`; 0 vulnerabilities reported at install) | Pass |
+| Invalid dummy bcrypt hash corrected in `authService.js` | Pass (committed file reviewed) |
+| Git review: commit `c758287` on feature branch only; `.code0/` excluded; `main` untouched | Pass |
+| Temporary HTTP harness (22 checks, `User` persistence stubbed) | Reported 22/22 before deletion; file since deleted, rerun not possible |
+| Live MongoDB register/login persistence | **Not tested — no `server/.env` / running MongoDB yet** |
+| Complete independent security audit | **Not claimed** |
+
+### Final outcome
+
+CareerTrack now has its authentication foundation on branch
+`code0/c-users-acer-code0-plans-phase-3-task-1-authentication-found`: public
+CSRF bootstrap, registration with bcrypt hashing, and login with bcrypt
+verification, issuing the JWT solely as an HttpOnly cookie (`Secure` in
+production, `SameSite=Lax`, expiry-matched `Max-Age`), guarded by signed
+double-submit CSRF tokens, Origin validation, input validation,
+duplicate-email handling, and per-endpoint rate limiting — all in the approved plan's
+modular structure, using the existing two-model schema unchanged. The work
+was committed as `c758287` and successfully pushed to the feature branch on
+GitHub; `main` was not modified. Logout, the caller's profile, the
+`authenticate` middleware, applications, dashboard, frontend, and the
+automated test suite remain later-phase work, and live-MongoDB verification
+is still outstanding — recorded here as not yet tested rather than claimed.
+
+---
+
 ## Summary
 
 | Activity | Deliverable | Verified without a live database | Still pending |
@@ -740,5 +1039,6 @@ not yet tested.
 | 1. MongoDB connection configuration | `server/src/config/db.js` | Syntax, missing-URI fail-fast, connect-before-listen ordering, no hardcoded credentials | Live connection to a real MongoDB instance |
 | 2. User & Application models | `server/src/models/User.js`, `server/src/models/Application.js` | Syntax/load, schema rules, enums/defaults, indexes, immutability | Live writes/reads and index enforcement |
 | 3. Express app, startup & error handling | `server/src/app.js`, `server/src/server.js`, `server/src/middleware/errorHandler.js`, `server/package.json`, `server/server.js` (shim) | Health route, CORS, JSON 404, malformed-JSON 400, all error classifications, startup-failure exit 1, import safety | Successful `npm start` against a live MongoDB (needs `server/.env`) |
+| 4. Authentication foundation (Phase 3, Task 1) | `server/src/config/auth.js`, `services/authService.js`, `controllers/authController.js`, `routes/authRoutes.js`, auth middleware & utils, `app.js` wiring, new dependencies (commit `c758287`, feature branch) | Syntax across `server/src`, dependencies present, source review (cookie-only JWT, DTO hygiene, middleware order), dummy-hash correction, staging review (`.code0/` excluded); earlier temporary HTTP harness reported 22/22 before deletion | Live MongoDB register/login persistence (needs `server/.env`); reproducible automated tests (Phase 5); no security audit claimed |
 
 No application source code was modified in the writing of this document.

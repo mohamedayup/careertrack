@@ -6,7 +6,9 @@
 
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./routes/authRoutes');
 
 const app = express();
 
@@ -16,10 +18,16 @@ app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
 // Parse JSON request bodies.
 app.use(express.json());
 
+// Parse cookies (the auth JWT and CSRF token travel in cookies).
+app.use(cookieParser());
+
 // Health-check endpoint (preserved from Phase 1).
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'CareerTrack backend is healthy' });
 });
+
+// Public authentication endpoints (CSRF bootstrap, register, login).
+app.use('/api/auth', authRoutes);
 
 // Unknown routes fall through to the centralized error handler so they
 // return the consistent JSON error shape instead of Express's HTML 404.

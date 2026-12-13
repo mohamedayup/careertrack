@@ -354,37 +354,27 @@ The following screenshots provide visual evidence of the Code0-assisted developm
 
 The following screenshots document the initial project setup and Code0-assisted implementation.
 
-![Test Screenshot](https://raw.githubusercontent.com/mohamedayup/careertrack/main/screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101510.png)
-s
-![Phase 1 Screenshot 2](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101534.png)
+$path = "README.md"
+$content = Get-Content $path -Raw
 
-![Phase 1 Screenshot 3](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101552.png)
+$content = $content -replace "`r?`ns`r?`n", "`r`n"
 
-![Phase 1 Screenshot 4](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101606.png)
+$content = [regex]::Replace(
+    $content,
+    '!\[(.*?)\]\(screenshots/Code0/(Phase-[12])/([^)]*)\)',
+    {
+        param($match)
 
-![Phase 1 Screenshot 5](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101621.png)
+        $alt = $match.Groups[1].Value
+        $phase = $match.Groups[2].Value
+        $file = $match.Groups[3].Value
 
-![Phase 1 Screenshot 6](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101634.png)
+        "![${alt}](https://raw.githubusercontent.com/mohamedayup/careertrack/main/screenshots/Code0/${phase}/${file})"
+    }
+)
 
-![Phase 1 Screenshot 7](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101641.png)
+Set-Content $path $content -Encoding UTF8
 
-![Phase 1 Screenshot 8](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102447.png)
-
-![Phase 1 Screenshot 9](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102458.png)
-
-![Phase 1 Screenshot 10](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102513.png)
-
-![Phase 1 Screenshot 11](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102526.png)
-
-![Phase 1 Screenshot 12](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102540.png)
-
-![Phase 1 Screenshot 13](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102555.png)
-
-![Phase 1 Screenshot 14](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102607.png)
-
-![Phase 1 Screenshot 15](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102623.png)
-
-![Phase 1 Screenshot 16](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102641.png)
 
 ### Phase 2 – Backend Foundation
 

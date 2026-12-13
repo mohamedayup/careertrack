@@ -354,8 +354,8 @@ The following screenshots provide visual evidence of the Code0-assisted developm
 
 The following screenshots document the initial project setup and Code0-assisted implementation.
 
-![Phase 1 Screenshot 1](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101510.png)
-
+![Test Screenshot](https://raw.githubusercontent.com/mohamedayup/careertrack/main/screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101510.png)
+s
 ![Phase 1 Screenshot 2](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101534.png)
 
 ![Phase 1 Screenshot 3](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101552.png)

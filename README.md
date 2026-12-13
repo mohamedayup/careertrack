@@ -336,7 +336,7 @@ The development activities below distinguish the documented Code0-assisted work 
 
 Five Code0 development activities are documented in:
 
-[`documentation/Code0-Development-Activities.md`](documentation/Code0-Development-Activities.md)
+[Code0 Development Activities](documentation/Code0-Development-Activities.md)
 
 The activities are:
 
@@ -348,26 +348,73 @@ The activities are:
 
 ### Code0 Development Evidence
 
-The following screenshots provide supporting evidence of my development activities using the Code0 VS Code extension during the first two phases of CareerTrack development.
+The following screenshots provide visual evidence of the Code0-assisted development activities carried out during the first two phases of CareerTrack.
 
-#### Phase 1 – Initial Project Setup
+### Phase 1 – Initial Project Setup
 
-Screenshots documenting the initial development activities and Code0-assisted implementation.
+The following screenshots document the initial project setup and Code0-assisted implementation.
 
-#### Phase 2 – Backend Foundation
+![Phase 1 Screenshot 1](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101510.png)
 
-Screenshots documenting the backend development activities, implementation assistance, and independent verification.
+![Phase 1 Screenshot 2](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101534.png)
 
-#### Screenshot Gallery
+![Phase 1 Screenshot 3](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101552.png)
 
-All original Code0 activity screenshots are available in the project repository:
+![Phase 1 Screenshot 4](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101606.png)
 
-- [Phase 1 Screenshots](screenshots/code0/phase-1/)
-- [Phase 2 Screenshots](screenshots/code0/phase-2/)
+![Phase 1 Screenshot 5](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101621.png)
 
-These screenshots complement the detailed activity descriptions in [`documentation/Code0-Development-Activities.md`](documentation/Code0-Development-Activities.md).
+![Phase 1 Screenshot 6](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101634.png)
 
-Each activity documents the objective, Code0 contribution, independent verification, verification results, and final outcome.
+![Phase 1 Screenshot 7](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20101641.png)
+
+![Phase 1 Screenshot 8](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102447.png)
+
+![Phase 1 Screenshot 9](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102458.png)
+
+![Phase 1 Screenshot 10](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102513.png)
+
+![Phase 1 Screenshot 11](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102526.png)
+
+![Phase 1 Screenshot 12](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102540.png)
+
+![Phase 1 Screenshot 13](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102555.png)
+
+![Phase 1 Screenshot 14](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102607.png)
+
+![Phase 1 Screenshot 15](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102623.png)
+
+![Phase 1 Screenshot 16](screenshots/Code0/Phase-1/Screenshot%202026-12-12%20102641.png)
+
+### Phase 2 – Backend Foundation
+
+The following screenshots document backend development activities, including database configuration, model implementation, and authentication-related work.
+
+![Phase 2 Screenshot 1](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20115816.png)
+
+![Phase 2 Screenshot 2](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20115829.png)
+
+![Phase 2 Screenshot 3](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20115842.png)
+
+![Phase 2 Screenshot 4](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120208.png)
+
+![Phase 2 Screenshot 5](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120320.png)
+
+![Phase 2 Screenshot 6](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120333.png)
+
+![Phase 2 Screenshot 7](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120345.png)
+
+![Phase 2 Screenshot 8](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120357.png)
+
+![Phase 2 Screenshot 9](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120458.png)
+
+![Phase 2 Screenshot 10](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120510.png)
+
+![Phase 2 Screenshot 11](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120527.png)
+
+![Phase 2 Screenshot 12](screenshots/Code0/Phase-2/Screenshot%202026-12-12%20120540.png)
+
+For detailed information about the objectives, Code0 contributions, independent verification, verification results, and outcomes of these activities, refer to [Code0 Development Activities](documentation/Code0-Development-Activities.md).
 
 
 

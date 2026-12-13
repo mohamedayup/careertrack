@@ -295,18 +295,27 @@ Some security scenarios, including cross-user ownership isolation, still require
 
 Manual testing should not be interpreted as complete automated test coverage.
 
-## 7. Screenshots and Demonstration
+## 7. Application Screenshots
 
-Application screenshots will be maintained in:
+The following screenshots demonstrate the main features and user interface of CareerTrack.
 
-```text
-documentation/
-└── screenshots/
-    ├── dashboard.png
-    ├── applications.png
-    ├── pipeline.png
-    ├── calendar.png
-    └── profile-settings.png
+### Dashboard
+![CareerTrack Dashboard](screenshots/Application-UI/dashboard.png)
+
+### Application Management
+![Application Management](screenshots/Application-UI/applications.png)
+
+### Application Pipeline
+![Application Pipeline](screenshots/Application-UI/pipeline.png)
+
+### Calendar
+![Application Calendar](screenshots/Application-UI/calendar.png)
+
+### Application Details
+![Application Details](screenshots/Application-UI/application-details.png)
+
+### Profile & Settings
+![Profile and Settings](screenshots/Application-UI/profile-settings.png)
 ```
 
 Screenshots will be added to the repository to demonstrate the working application interface.
@@ -337,7 +346,30 @@ The activities are:
 4. **Authentication Foundation** – Initial authentication implementation.
 5. **Authenticated Sessions and User Profile Endpoint** – Authenticated session handling and user profile functionality.
 
+### Code0 Development Evidence
+
+The following screenshots provide supporting evidence of my development activities using the Code0 VS Code extension during the first two phases of CareerTrack development.
+
+#### Phase 1 – Initial Project Setup
+
+Screenshots documenting the initial development activities and Code0-assisted implementation.
+
+#### Phase 2 – Backend Foundation
+
+Screenshots documenting the backend development activities, implementation assistance, and independent verification.
+
+#### Screenshot Gallery
+
+All original Code0 activity screenshots are available in the project repository:
+
+- [Phase 1 Screenshots](screenshots/code0/phase-1/)
+- [Phase 2 Screenshots](screenshots/code0/phase-2/)
+
+These screenshots complement the detailed activity descriptions in [`documentation/Code0-Development-Activities.md`](documentation/Code0-Development-Activities.md).
+
 Each activity documents the objective, Code0 contribution, independent verification, verification results, and final outcome.
+
+
 
 ## Known Limitations and Future Improvements
 
@@ -346,9 +378,13 @@ Each activity documents the objective, Code0 contribution, independent verificat
 - Application deployment and hosting are not included in this assessment submission.
 - Further improvements can be made to test coverage and application maintainability.
 
+
+
+
 ## Author
 
 **Mohamed Ayup I**
+email-ayupsalma2@gmail.com
 
 GitHub: https://github.com/mohamedayup
 

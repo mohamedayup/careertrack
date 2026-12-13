@@ -4,6 +4,12 @@ CareerTrack is a full-stack MERN application designed to help job seekers organi
 
 Instead of maintaining job application details across spreadsheets or multiple platforms, users can manage their applications, monitor recruitment progress, track interviews, and view application statistics from one centralized dashboard.
 
+## Live Demonstration
+
+- **Live Application:** https://careertrack-liard.vercel.app
+- **Backend Health Check:** https://careertrack-api-eedo.onrender.com/api/health
+- **GitHub Repository:** https://github.com/mohamedayup/careertrack
+
 ## 1. Features and Functionality
 
 ### Authentication and Account Management
@@ -417,7 +423,9 @@ For detailed information about the objectives, Code0 contributions, independent 
 
 - Automated backend API tests need to be added.
 - Additional automated security testing is recommended.
-- Application deployment and hosting are not included in this assessment submission.
+- Automated backend API tests still need to be added.
+- Additional automated security testing is recommended.
+- Further improvements can be made to test coverage and maintainability.
 - Further improvements can be made to test coverage and application maintainability.
 
 
